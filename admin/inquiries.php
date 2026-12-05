@@ -1,5 +1,5 @@
 <?php
-// Inquiries (v10) — SIMPLE. Three steps, nothing else:
+// Inquiries (v11) — SIMPLE. Three steps, nothing else:
 //   1. Pick an inquiry on the left and read it on the right.
 //   2. Answer it: reply in their panel (registered users only),
 //      or press "Replied by email" if you emailed them yourself.
@@ -8,20 +8,24 @@
 // It is NOT a panel chat (that is Messages) and NOT a client record.
 require_once __DIR__ . '/../backend/database.php';
 require_once __DIR__ . '/../backend/auth.php';
+require_once __DIR__ . '/../backend/csrf.php';
+require_once __DIR__ . '/../backend/rate_limit.php';
 require_once __DIR__ . '/../backend/messages.php';
 start_app_session();
-if (isset($_GET['action']) && $_GET['action'] === 'logout') { app_logout('login.php'); }
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && $_POST['action'] === 'logout' && csrf_verify()) { app_logout('login.php'); }
 require_admin_login();
 $db = get_db_connection();
 $message = '';
 $selectedId = isset($_POST['inquiry_id']) ? (int) $_POST['inquiry_id'] : (isset($_GET['inquiry_id']) ? (int) $_GET['inquiry_id'] : 0);
 $tab = isset($_GET['tab']) ? $_GET['tab'] : 'inbox';
-if ($tab !== 'inbox' && $tab !== 'done' && $tab !== 'archived') $tab = 'inbox';
+if ($tab !== 'inbox' && $tab !== 'pending' && $tab !== 'done' && $tab !== 'archived') $tab = 'inbox';
 $search = trim($_GET['q'] ?? '');
 $deleteConfirmId = isset($_GET['delete_confirm']) ? (int) $_GET['delete_confirm'] : 0;
 
 // One-button stage changes.
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['set_stage'], $_POST['inquiry_id']) && $db) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $db && !csrf_verify()) {
+    $message = 'Security check failed — please reload the page and try again.';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['set_stage'], $_POST['inquiry_id']) && $db) {
     $stage = $_POST['set_stage'];
     if (in_array($stage, ['new', 'emailed', 'contacted', 'done', 'archived'], true)) {
         $stmt = $db->prepare("UPDATE inquiries SET status = ? WHERE id = ?");
@@ -31,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['set_stage'], $_POST['
     }
 }
 // Save an admin note (e.g. what you emailed them, and when).
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_inquiry_note'], $_POST['inquiry_id']) && $db) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify() && isset($_POST['save_inquiry_note'], $_POST['inquiry_id']) && $db) {
     try {
         $stmt = $db->prepare("UPDATE inquiries SET admin_note = ? WHERE id = ?");
         $stmt->execute([trim($_POST['admin_note'] ?? ''), (int) $_POST['inquiry_id']]);
@@ -39,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_inquiry_note'], 
     } catch (Throwable $e) { $message = 'Note could not be saved — the admin_note column is missing.'; }
 }
 // Reply in the person's panel — only if they registered with this email.
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reply_inquiry'], $_POST['inquiry_id']) && $db) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify() && isset($_POST['reply_inquiry'], $_POST['inquiry_id']) && $db) {
     $iid = (int) $_POST['inquiry_id'];
     $stmt = $db->prepare("SELECT email FROM inquiries WHERE id = ? LIMIT 1"); $stmt->execute([$iid]); $row = $stmt->fetch();
     $uid = $row ? find_user_id_by_email($db, $row['email']) : null;
@@ -51,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reply_inquiry'], $_PO
     }
 }
 // Delete — two steps, no pop-up dialog: link -> confirmation page -> Yes button.
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_inquiry'], $_POST['inquiry_id']) && $db) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify() && isset($_POST['delete_inquiry'], $_POST['inquiry_id']) && $db) {
     $stmt = $db->prepare("DELETE FROM inquiries WHERE id = ?");
     $stmt->execute([(int) $_POST['inquiry_id']]);
     $message = 'Inquiry deleted. This cannot be undone.';
@@ -66,11 +70,12 @@ if ($db) {
     }
 }
 function inq_status_group($s) {
+    if ($s === 'pending') return 'pending'; // not verified yet — not in Inbox
     if ($s === 'done') return 'done';
     if ($s === 'archived') return 'archived';
     return 'inbox'; // new, emailed, contacted
 }
-$counts = ['inbox' => 0, 'done' => 0, 'archived' => 0];
+$counts = ['inbox' => 0, 'pending' => 0, 'done' => 0, 'archived' => 0];
 foreach ($inquiries as $q) $counts[inq_status_group($q['status'])]++;
 $visible = array_values(array_filter($inquiries, function ($q) use ($tab, $search) {
     if ($search === '' && inq_status_group($q['status']) !== $tab) return false;
@@ -93,7 +98,7 @@ function inquiry_badge($s) {
 function preview_inq($text, $len = 90) { $t = trim((string) $text); return function_exists('mb_strlen') && mb_strlen($t) > $len ? mb_substr($t, 0, $len) . '…' : (strlen($t) > $len ? substr($t, 0, $len) . '…' : $t); }
 function inq_url($params) { return 'inquiries.php?' . http_build_query($params); }
 function stage_button($id, $stage, $label) {
-    return '<form method="post" style="display:inline"><input type="hidden" name="inquiry_id" value="' . (int) $id . '"><button type="submit" name="set_stage" value="' . htmlspecialchars($stage) . '">' . $label . '</button></form>';
+    return '<form method="post" style="display:inline">' . csrf_field() . '<input type="hidden" name="inquiry_id" value="' . (int) $id . '"><button type="submit" name="set_stage" value="' . htmlspecialchars($stage) . '">' . $label . '</button></form>';
 }
 ?>
 <!DOCTYPE html>
@@ -105,7 +110,7 @@ function stage_button($id, $stage, $label) {
 <section>
   <h1>📩 Inquiries</h1>
   <p class="page-intro">Questions from the Contact form. Pick one on the left, answer it, then finish it with Done, Archive or Delete.<br>
-  <strong>Panel reply</strong> goes only to a registered user's panel chat. <strong>Email reply</strong> is an email you send yourself — the site does not send it, so press "Replied by email" to record it.</p>
+  <strong>Pending</strong> = the visitor has not entered the 6-digit code sent to their email yet, so the inquiry is not in your Inbox. Verified inquiries also arrive on your Gmail. <strong>Panel reply</strong> goes only to a registered user's panel chat. <strong>Email reply</strong> is an email you send yourself — press "Replied by email" to record it.</p>
   <?php if ($message): ?><p><?php echo htmlspecialchars($message); ?></p><?php endif; ?>
   <?php if (!$db): ?><p class="notice">Database not connected yet — inquiries will show here once the database is connected.</p><?php endif; ?>
 
@@ -119,6 +124,7 @@ function stage_button($id, $stage, $label) {
   </div>
   <nav class="mail-tabs" aria-label="Inquiry folders">
     <a href="<?php echo inq_url(['tab' => 'inbox']); ?>" class="<?php echo $tab === 'inbox' && $search === '' ? 'mail-tab-active' : ''; ?>">Inbox (<?php echo $counts['inbox']; ?>)</a>
+    <a href="<?php echo inq_url(['tab' => 'pending']); ?>" class="<?php echo $tab === 'pending' && $search === '' ? 'mail-tab-active' : ''; ?>">Pending (<?php echo $counts['pending']; ?>)</a>
     <a href="<?php echo inq_url(['tab' => 'done']); ?>" class="<?php echo $tab === 'done' && $search === '' ? 'mail-tab-active' : ''; ?>">Done (<?php echo $counts['done']; ?>)</a>
     <a href="<?php echo inq_url(['tab' => 'archived']); ?>" class="<?php echo $tab === 'archived' && $search === '' ? 'mail-tab-active' : ''; ?>">Archived (<?php echo $counts['archived']; ?>)</a>
   </nav>
@@ -138,7 +144,7 @@ function stage_button($id, $stage, $label) {
               <strong class="<?php echo $q['status'] === 'new' ? 'mail-unread' : ''; ?>"><?php echo htmlspecialchars($q['name']); ?></strong>
               <span class="mail-row-time"><?php echo htmlspecialchars($q['created_at']); ?></span>
             </span>
-            <span class="mail-row-subject"><?php echo preview_inq($q['message']); ?></span>
+            <span class="mail-row-subject"><?php echo htmlspecialchars(preview_inq($q['message']), ENT_QUOTES, 'UTF-8'); ?></span>
             <span class="mail-row-meta"><?php echo htmlspecialchars($q['service'] ?? ''); ?> <?php echo inquiry_badge($q['status']); ?></span>
           </a>
         <?php endforeach; ?>
@@ -152,7 +158,8 @@ function stage_button($id, $stage, $label) {
         <p><strong><?php echo htmlspecialchars($dq['name']); ?></strong> · <?php echo htmlspecialchars($dq['email']); ?></p>
         <p><?php echo nl2br(htmlspecialchars($dq['message'])); ?></p>
         <p class="notice">This cannot be undone.</p>
-        <form method="post" style="display:inline"><input type="hidden" name="inquiry_id" value="<?php echo (int) $dq['id']; ?>"><button class="btn" type="submit" name="delete_inquiry" value="1">Yes, delete this inquiry</button></form>
+        <form method="post" style="display:inline">
+    <?php echo csrf_field(); ?><input type="hidden" name="inquiry_id" value="<?php echo (int) $dq['id']; ?>"><button class="btn" type="submit" name="delete_inquiry" value="1">Yes, delete this inquiry</button></form>
         <a class="btn btn-small" href="<?php echo inq_url(['tab' => $tab]); ?>">Cancel</a>
       <?php endif; ?>
       <?php elseif (!$selected): ?>
@@ -166,9 +173,14 @@ function stage_button($id, $stage, $label) {
         <p class="muted"><?php echo htmlspecialchars($selected['email']); ?> · <?php echo htmlspecialchars($selected['service'] ?? ''); ?> · <?php echo htmlspecialchars($selected['created_at']); ?></p>
         <p><?php echo nl2br(htmlspecialchars($selected['message'])); ?></p>
 
+        <?php if ($selected['status'] === 'pending'): ?>
+        <p class="notice">⏳ Not verified yet — the visitor has not entered the 6-digit code sent to their email. This inquiry will move to the Inbox after they enter the code. Do not answer it yet.</p>
+        <p><a class="btn btn-small" href="<?php echo inq_url(['tab' => $tab, 'delete_confirm' => (int) $selected['id']]); ?>">🗑️ Delete</a></p>
+        <?php else: ?>
         <h3>Step 1 — Answer it</h3>
         <?php if ($hasPortalUser): ?>
           <form method="post">
+    <?php echo csrf_field(); ?>
             <input type="hidden" name="reply_inquiry" value="1"><input type="hidden" name="inquiry_id" value="<?php echo (int) $selected['id']; ?>">
             <label>Reply in their panel <textarea name="message" rows="3" required placeholder="Write your reply — it shows in their panel, under Chat with Admin"></textarea></label>
             <button class="btn" type="submit">Send Panel Reply</button>
@@ -188,10 +200,12 @@ function stage_button($id, $stage, $label) {
           <a class="btn btn-small" href="<?php echo inq_url(['tab' => $tab, 'delete_confirm' => (int) $selected['id']]); ?>">🗑️ Delete</a>
         </p>
         <p class="muted">Done = finished. Archive = hide it from the Inbox without deleting it (see it in Archived, bring it back anytime). Delete = gone for good.</p>
+        <?php endif; ?>
 
         <h3>Note (optional)</h3>
         <?php if (!empty($selected['admin_note'])): ?><p><strong>Saved note:</strong> <?php echo nl2br(htmlspecialchars($selected['admin_note'])); ?></p><?php endif; ?>
         <form method="post">
+    <?php echo csrf_field(); ?>
           <input type="hidden" name="save_inquiry_note" value="1"><input type="hidden" name="inquiry_id" value="<?php echo (int) $selected['id']; ?>">
           <label>What did you do? <textarea name="admin_note" rows="2" placeholder="e.g. Emailed 29 Oct — price and timeline sent"><?php echo htmlspecialchars($selected['admin_note'] ?? ''); ?></textarea></label>
           <button type="submit">Save Note</button>

@@ -3,18 +3,24 @@
 // client. Nothing else is on this page.
 require_once __DIR__ . '/../backend/database.php';
 require_once __DIR__ . '/../backend/auth.php';
+require_once __DIR__ . '/../backend/csrf.php';
+require_once __DIR__ . '/../backend/rate_limit.php';
 start_app_session();
-if (isset($_GET['action']) && $_GET['action'] === 'logout') { app_logout('login.php'); }
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && $_POST['action'] === 'logout' && csrf_verify()) { app_logout('login.php'); }
 require_admin_login();
 $db = get_db_connection();
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_client'])) {
     $name = trim($_POST['name'] ?? '');
-    if (!$db) $message = 'Database not connected yet — client could not be saved.';
+    // Whitelist: only these stages can ever be stored.
+    $status = trim($_POST['status'] ?? 'new');
+    if (!in_array($status, ['new', 'contacted', 'done', 'archived'], true)) $status = 'new';
+    if (!csrf_verify()) $message = 'Security check failed — please reload the page and try again.';
+    elseif (!$db) $message = 'Database not connected yet — client could not be saved.';
     elseif ($name === '') $message = 'Client name is required — please type the name first.';
     else {
         $stmt = $db->prepare("INSERT INTO clients (name, email, phone, service_needed, notes, status) VALUES (?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$name, trim($_POST['email'] ?? ''), trim($_POST['phone'] ?? ''), trim($_POST['service_needed'] ?? ''), trim($_POST['notes'] ?? ''), trim($_POST['status'] ?? 'new')]);
+        $stmt->execute([$name, trim($_POST['email'] ?? ''), trim($_POST['phone'] ?? ''), trim($_POST['service_needed'] ?? ''), trim($_POST['notes'] ?? ''), $status]);
         $message = '✅ Client added successfully.';
     }
 }
@@ -22,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_client'])) {
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Add Client — Admin</title><link rel="stylesheet" href="../css/style.css?v=4"></head>
+<title>Add Client — Admin</title><link rel="stylesheet" href="../css/style.css?v=7"></head>
 <body>
 <?php require __DIR__ . '/_menu.php'; ?>
 <section>
@@ -31,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_client'])) {
   <?php if ($message): ?><p><?php echo htmlspecialchars($message); ?></p><?php endif; ?>
   <?php if (!$db): ?><p class="notice">Database not connected yet — the client cannot be saved until the database is connected.</p><?php endif; ?>
   <form method="post">
+    <?php echo csrf_field(); ?>
     <input type="hidden" name="add_client" value="1">
     <label>Name (required) <input type="text" name="name" required></label>
     <label>Email <input type="email" name="email"></label>
