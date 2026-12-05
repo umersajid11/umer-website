@@ -7,6 +7,11 @@
 
 require_once __DIR__ . '/services.php';
 require_once __DIR__ . '/database.php';
+require_once __DIR__ . '/content.php';
+require_once __DIR__ . '/mail.php';
+require_once __DIR__ . '/inquiry_verify.php';
+require_once __DIR__ . '/csrf.php';
+require_once __DIR__ . '/rate_limit.php';
 
 // ---------- answer engine (pure function, easy to test) ----------
 
@@ -123,12 +128,33 @@ function chatbot_answer($question, $base = '') {
         . 'You can also leave your name and email in the "Leave a message" form below and it will be saved as an inquiry.';
 }
 
+// ---------- CSRF token endpoint (GET) ----------
+// js/assistant.js fetches this once when the page loads, then sends the
+// token with every save_inquiry POST. The token lives in the session,
+// so the page itself never has to print it into its HTML.
+if (php_sapi_name() !== 'cli' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && trim($_GET['action'] ?? '') === 'token') {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => true, 'csrf_token' => csrf_token()]);
+    exit;
+}
+
 // ---------- AJAX endpoint (POST only) ----------
 
 if (php_sapi_name() !== 'cli' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     header('Content-Type: application/json; charset=utf-8');
     $action = trim($_POST['action'] ?? 'ask');
     if ($action === 'save_inquiry') {
+        // State-changing: needs a valid CSRF token (supplied by
+        // js/assistant.js from the GET token endpoint above).
+        if (!csrf_verify()) {
+            echo json_encode(['ok' => false, 'error' => 'Security check failed — please reload the page and try again.']);
+            exit;
+        }
+        if (honeypot_filled()) {
+            // Bot filled the hidden field: pretend success, save nothing.
+            echo json_encode(['ok' => true, 'answer' => 'Thank you — a 6-digit code has been sent to your email. Please enter it on the verification page. Your message will reach the admin only after you enter the code.']);
+            exit;
+        }
         $name = trim($_POST['name'] ?? '');
         $email = trim($_POST['email'] ?? '');
         $message = trim($_POST['message'] ?? '');
@@ -141,12 +167,32 @@ if (php_sapi_name() !== 'cli' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') 
             echo json_encode(['ok' => false, 'error' => 'Database not connected yet — please use the Contact form on the home page instead.']);
             exit;
         }
-        try {
-            $stmt = $db->prepare("INSERT INTO inquiries (name, email, service, message) VALUES (?, ?, ?, ?)");
-            $stmt->execute([$name, $email, '', $message]);
-            echo json_encode(['ok' => true, 'answer' => 'Thank you — your message was saved as an inquiry. The admin will reply, and if you register in the User Panel with this same email, the reply will appear in your portal.']);
-        } catch (Throwable $e) {
+        // v11: chatbot messages are inquiries too — same verification rule.
+        // No dummy mail: the visitor must confirm the email before the
+        // inquiry reaches the Admin Panel.
+        if (!rate_limit_allow($db, 'chatbot_save', 5, 600)) {
+            echo json_encode(['ok' => false, 'error' => 'Too many messages from this address in a short time. Please wait 10 minutes and try again.']);
+            exit;
+        }
+        list($emailOk, $emailReason) = inquiry_email_is_real($email);
+        if (!$emailOk) {
+            echo json_encode(['ok' => false, 'error' => $emailReason]);
+            exit;
+        }
+        list($newId, $token) = inquiry_create_pending($db, $name, $email, '', $message);
+        if ($newId === 0) {
             echo json_encode(['ok' => false, 'error' => 'Something went wrong saving your message. Please try the Contact form.']);
+            exit;
+        }
+        if ($token === '') {
+            echo json_encode(['ok' => true, 'answer' => 'Thank you — your message was saved as an inquiry.']);
+            exit;
+        }
+        list($sent, $mailErr) = send_inquiry_verification_email($db, ['id' => $newId, 'name' => $name, 'email' => $email, 'service' => '', 'message' => $message, 'verify_token' => $token]);
+        if ($sent) {
+            echo json_encode(['ok' => true, 'answer' => 'Thank you — a 6-digit code has been sent to your email. Please enter it on the verification page (verify-inquiry.php) — it works for 15 minutes. Your message will reach the admin only after you enter the code.']);
+        } else {
+            echo json_encode(['ok' => false, 'error' => 'Your message was saved, but the verification email could not be sent. Please ask for a new code on the verification page and try again.']);
         }
         exit;
     }
