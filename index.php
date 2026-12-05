@@ -2,6 +2,15 @@
 require_once __DIR__ . '/backend/database.php';
 require_once __DIR__ . '/backend/services.php';
 require_once __DIR__ . '/backend/content.php';
+require_once __DIR__ . '/backend/csrf.php';
+require_once __DIR__ . '/backend/rate_limit.php';
+// Start the session BEFORE any HTML is printed: the contact form's
+// CSRF token lives in the session, and session_start() after output
+// has started cannot set the session cookie (the token would never
+// match on submit).
+start_app_session();
+require_once __DIR__ . '/backend/mail.php';
+require_once __DIR__ . '/backend/inquiry_verify.php';
 $db = get_db_connection();
 // v5 site settings: read from DB when available, otherwise the built-in text below.
 $heroTitle = get_site_setting($db, 'hero_title');
@@ -119,7 +128,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
   </section>
 
   <?php if (!$db): ?>
-    <section><p class="notice">Database not connected yet — the site is showing its built-in content. Connect the database (see README.md) to load services and client records from MySQL.</p></section>
+    <section><p class="notice">We're having a technical issue at the moment — please try again later.</p></section>
   <?php endif; ?>
 
   <section id="about">
@@ -175,8 +184,10 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
   <section id="contact">
     <h2>Contact / Inquiry</h2>
     <p><?php echo htmlspecialchars($contactNotice); ?></p>
-    <p class="muted">No account needed — just ask your question here. It goes straight to the admin's Inquiries. If you want the admin's reply to appear in your own panel, register in the User Panel with this same email address.</p>
+    <p class="muted">No account needed — just ask your question here. Use your real email address: a 6-digit code will be sent to it, and your inquiry reaches the admin only after you enter that code. Dummy or example addresses are not accepted. If you want the admin's reply to appear in your own panel, register in the User Panel with this same email address.</p>
     <form method="post" action="index.php#contact">
+    <?php echo csrf_field(); ?>
+      <label style="display:none" aria-hidden="true">Leave this blank <input type="text" name="website" value="" tabindex="-1" autocomplete="off"></label>
       <label>Name <input type="text" name="name" required></label>
       <label>Email <input type="email" name="email" required></label>
       <label>Service
@@ -196,17 +207,38 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
         $cEmail = trim($_POST['email'] ?? '');
         $cService = trim($_POST['service'] ?? '');
         $cMessage = trim($_POST['message'] ?? '');
-        if (!$db) {
-            echo '<p class="notice">Database not connected yet — your inquiry could not be saved. Connect the database (see README.md) and try again.</p>';
+        if (honeypot_filled()) {
+            // Bot filled the hidden field: pretend success, save nothing.
+            echo '<p>Thank you — a 6-digit code has been sent to your email. Please enter it on the verification page. Your inquiry will reach the admin only after you enter the code.</p>';
+        } elseif (!csrf_verify()) {
+            echo '<p class="notice">Security check failed — please reload the page and try again.</p>';
+        } elseif (!rate_limit_allow($db, 'contact', 5, 600)) {
+            echo '<p class="notice">Too many inquiries from this address in a short time. Please wait 10 minutes and try again.</p>';
+        } elseif (!$db) {
+            echo '<p class="notice">Your inquiry could not be saved right now — please try again later.</p>';
         } elseif ($cName === '' || !filter_var($cEmail, FILTER_VALIDATE_EMAIL) || $cMessage === '') {
             echo '<p class="notice">Please enter your name, a valid email address, and a message.</p>';
         } else {
-            try {
-                $stmt = $db->prepare("INSERT INTO inquiries (name, email, service, message) VALUES (?, ?, ?, ?)");
-                $stmt->execute([$cName, $cEmail, $cService, $cMessage]);
-                echo '<p>Thank you — your inquiry was saved. If you register in the User Panel with this same email, admin replies will appear in your portal.</p>';
-            } catch (Throwable $e) {
-                echo '<p class="notice">Something went wrong saving your inquiry. Please try again.</p>';
+            list($emailOk, $emailReason) = inquiry_email_is_real($cEmail, $reason);
+            if (!$emailOk) {
+                echo '<p class="notice">' . htmlspecialchars($emailReason) . '</p>';
+            } else {
+                list($newId, $token) = inquiry_create_pending($db, $cName, $cEmail, $cService, $cMessage);
+                if ($newId === 0) {
+                    echo '<p class="notice">Something went wrong saving your inquiry. Please try again.</p>';
+                } else {
+                    $inquiry = ['id' => $newId, 'name' => $cName, 'email' => $cEmail, 'service' => $cService, 'message' => $cMessage, 'verify_token' => $token];
+                    if ($token === '') {
+                        echo '<p class="notice">Your inquiry was saved, but verification is not set up yet. The admin will still see it in the Inquiries list.</p>';
+                    } else {
+                        list($sent, $mailErr) = send_inquiry_verification_email($db, $inquiry);
+                        if ($sent) {
+                            echo '<p>Thank you — a 6-digit code has been sent to your email. Please enter it on the <a href="verify-inquiry.php">verification page</a> (it works for 15 minutes). Your inquiry will reach the admin only after you enter the code. If you register in the User Panel with this same email, admin replies will appear in your portal.</p>';
+                        } else {
+                            echo '<p class="notice">Your inquiry was saved, but the verification email could not be sent (' . htmlspecialchars($mailErr) . '). Please ask for a new code on the <a href="verify-inquiry.php">verification page</a> and try again.</p>';
+                        }
+                    }
+                }
             }
         }
     }

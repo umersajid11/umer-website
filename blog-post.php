@@ -25,7 +25,7 @@ $post = $slug !== '' ? get_published_post($db, $slug) : null;
     <p><a href="blog.php">← Back to Blog</a></p>
     <h1><?php echo htmlspecialchars($post['title']); ?></h1>
     <p class="muted"><?php echo htmlspecialchars($post['created_at']); ?></p>
-    <?php if (!empty($post['cover_image'])): ?><p><img src="<?php echo htmlspecialchars($post['cover_image']); ?>" alt="" style="max-width:100%;border-radius:16px;"></p><?php endif; ?>
+    <?php if (!empty($post['cover_image']) && blog_cover_url_is_safe($post['cover_image'])): ?><p><img src="<?php echo htmlspecialchars($post['cover_image']); ?>" alt="" style="max-width:100%;border-radius:16px;"></p><?php endif; ?>
     <?php if (!empty($post['excerpt'])): ?><p><strong><?php echo htmlspecialchars($post['excerpt']); ?></strong></p><?php endif; ?>
     <p><?php echo nl2br(htmlspecialchars($post['body'])); ?></p>
   <?php endif; ?>
