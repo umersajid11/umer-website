@@ -1,9 +1,10 @@
 -- Umer Sajid personal website — database schema
 -- Import this file in phpMyAdmin (XAMPP locally, or cPanel / InfinityFree later).
 -- No real user data is included, and no password hash is hard-coded here:
--- after importing, run setup.php ONCE in a browser to create the seed admin
--- account (placeholder password, forced to change on first login — see README.md),
--- then DELETE setup.php. Do not leave setup.php on a live site.
+-- after importing, create the seed admin row directly in phpMyAdmin
+-- (see README.md "Seed admin" — setup.php was deleted in the v11
+-- security fixes and must never be re-created, and no password may
+-- ever be written in this repo).
 --
 -- UPGRADE NOTE (existing live databases): the users table gained
 -- phone, city, service_needed, project_detail and budget_range columns,
@@ -45,6 +46,10 @@ CREATE TABLE IF NOT EXISTS users (
     project_detail TEXT NULL,
     budget_range VARCHAR(100) NULL,
     password_hash VARCHAR(255) NOT NULL,
+    is_verified TINYINT(1) NOT NULL DEFAULT 0,
+    verify_token VARCHAR(64) NULL,
+    verify_expires_at DATETIME NULL,
+    verify_attempts INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -54,6 +59,7 @@ CREATE TABLE IF NOT EXISTS admins (
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     must_change_password TINYINT(1) DEFAULT 0,
+    session_version INT NOT NULL DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -84,8 +90,23 @@ CREATE TABLE IF NOT EXISTS inquiries (
     service VARCHAR(150),
     message TEXT NOT NULL,
     status VARCHAR(30) DEFAULT 'new',
+    admin_note TEXT NULL,
+    verify_token VARCHAR(64) NULL,
+    verify_expires_at DATETIME NULL,
+    is_verified TINYINT(1) NOT NULL DEFAULT 0,
+    verify_attempts INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+-- v11 upgrade for an EXISTING database (run in phpMyAdmin, only the
+-- columns that are missing — check with SHOW COLUMNS FROM inquiries first):
+-- ALTER TABLE inquiries ADD COLUMN admin_note TEXT NULL AFTER status;
+-- ALTER TABLE inquiries ADD COLUMN verify_token VARCHAR(64) NULL AFTER admin_note;
+-- ALTER TABLE inquiries ADD COLUMN verify_expires_at DATETIME NULL AFTER verify_token;
+-- ALTER TABLE inquiries ADD COLUMN is_verified TINYINT(1) NOT NULL DEFAULT 0 AFTER verify_expires_at;
+-- Existing inquiries stay as they are (status 'new', is_verified 0) —
+-- they are NOT re-verified. Only new inquiries go through verification.
+-- 'pending' is a new status value: not verified yet, shown in the Pending
+-- tab in admin/inquiries.php, not counted as a new inquiry on the dashboard.
 
 -- Admin <-> user messaging portal. sender_role is 'admin' or 'user';
 -- user_id is the registered user the conversation belongs to.
@@ -135,6 +156,36 @@ CREATE TABLE IF NOT EXISTS site_settings (
     setting_key VARCHAR(100) NOT NULL PRIMARY KEY,
     setting_value TEXT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- V11 SECURITY FIXES (2026-12-05) — run security-migration.sql on an
+-- existing live database BEFORE deploying the v11 code. Summary:
+--   * login_attempts: failed logins / password changes, 5 failures =
+--     blocked for 30 minutes (per IP and per account).
+--   * rate_limits: public submissions (contact form, chatbot save,
+--     registration), 5 per IP per 10 minutes.
+--   * users.is_verified / verify_token / verify_expires_at: accounts
+--     stay inactive until the email is confirmed. The migration sets
+--     is_verified = 1 for EXISTING users (they registered before
+--     verification existed), so nobody already registered is locked out.
+--   * admins.session_version: bumped on password change, which logs
+--     out every other session for that admin.
+CREATE TABLE IF NOT EXISTS login_attempts (
+    ip VARCHAR(45) NOT NULL,
+    email VARCHAR(150) NOT NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    last_attempt_at DATETIME NOT NULL,
+    PRIMARY KEY (ip, email),
+    INDEX idx_login_attempts_email (email),
+    INDEX idx_login_attempts_ip (ip)
+);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+    ip VARCHAR(45) NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    attempts INT NOT NULL DEFAULT 1,
+    window_start DATETIME NOT NULL,
+    PRIMARY KEY (ip, action)
 );
 
 -- Starter service rows (shown on the front-end if the DB is connected).

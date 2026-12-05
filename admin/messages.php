@@ -8,9 +8,11 @@
 // Delete removes only that user's messages, opening marks read.
 require_once __DIR__ . '/../backend/database.php';
 require_once __DIR__ . '/../backend/auth.php';
+require_once __DIR__ . '/../backend/csrf.php';
+require_once __DIR__ . '/../backend/rate_limit.php';
 require_once __DIR__ . '/../backend/messages.php';
 start_app_session();
-if (isset($_GET['action']) && $_GET['action'] === 'logout') { app_logout('login.php'); }
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && $_POST['action'] === 'logout' && csrf_verify()) { app_logout('login.php'); }
 require_admin_login();
 $db = get_db_connection();
 $message = '';
@@ -25,9 +27,12 @@ if ($tab !== 'unread' && $tab !== 'archived') {
 $search = trim($_GET['q'] ?? '');
 // Archive / unarchive / delete a whole chat thread. These run before
 // the thread is opened below, so a deleted thread is not re-read.
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $selectedUser && $db) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $db && !csrf_verify()) {
+    $message = 'Security check failed — please reload the page and try again.';
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify() && $selectedUser && $db) {
     if (isset($_POST['archive_chat'])) {
-        $message = archive_chat($db, $selectedUser) ? 'Chat archived — it is hidden from the main inbox. Open the Archived tab to see it again.' : 'Chat could not be archived — the archived_chats table is missing. Run the migration in database.sql first.';
+        $message = archive_chat($db, $selectedUser) ? 'Chat archived — it is hidden from the main inbox. Open the Archived tab to see it again.' : 'Chat could not be archived — please try again later.';
         if (strpos($message, 'archived —') !== false) $selectedUser = 0;
     } elseif (isset($_POST['unarchive_chat'])) {
         $message = unarchive_chat($db, $selectedUser) ? 'Chat is back in the main inbox.' : 'Chat could not be brought back.';
@@ -36,9 +41,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $selectedUser && $db) {
         else $message = 'Chat could not be deleted — database may not be connected yet.';
     }
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_admin_message']) && $selectedUser) {
-    if (send_message($db, $selectedUser, 'admin', $_POST['message'] ?? '')) $message = 'Message sent — it now shows in that user\'s portal.';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify() && isset($_POST['send_admin_message']) && $selectedUser) {
+    if (send_message($db, $selectedUser, 'admin', $_POST['message'] ?? '')) { $message = 'Message sent — it now shows in that user\'s portal.'; mark_thread_read($db, $selectedUser); }
     else $message = 'Message could not be sent — database may not be connected yet.';
+}
+// Mark as read happens ONLY on POST (the "Mark as read" button below),
+// never on GET: merely opening a thread by link must not hide unread
+// messages the admin has not actually read.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify() && isset($_POST['mark_read']) && $selectedUser && $db) {
+    mark_thread_read($db, $selectedUser);
+    $message = 'Thread marked as read.';
 }
 $threads = []; $users = []; $messages = []; $selectedUserInfo = null; $archivedIds = [];
 if ($db) {
@@ -50,7 +62,6 @@ if ($db) {
         if (!$selectedUserInfo) {
             try { $stmt = $db->prepare("SELECT id, name, email FROM users WHERE id = ? LIMIT 1"); $stmt->execute([$selectedUser]); $selectedUserInfo = $stmt->fetch() ?: null; } catch (Throwable $e) {}
         }
-        mark_thread_read($db, $selectedUser);
         $messages = get_user_messages($db, $selectedUser);
     }
 }
@@ -136,13 +147,17 @@ function mail_url($params) { return 'messages.php?' . http_build_query($params);
       <?php else: $selectedIsArchived = in_array($selectedUser, $archivedIds, true); ?>
         <div class="mail-reading-toolbar">
           <a class="btn btn-small" href="<?php echo mail_url(['tab' => $tab, 'q' => $search]); ?>">← Back to inbox</a>
+          <form method="post" style="display:inline"><input type="hidden" name="user_id" value="<?php echo $selectedUser; ?>"><?php echo csrf_field(); ?><button type="submit" name="mark_read" value="1">Mark as read</button></form>
           <?php if ($selectedIsArchived): ?>
             <span class="badge badge-archived">Archived</span>
-            <form method="post" style="display:inline"><input type="hidden" name="user_id" value="<?php echo $selectedUser; ?>"><button type="submit" name="unarchive_chat" value="1">Unarchive — bring it back</button></form>
+            <form method="post" style="display:inline">
+    <?php echo csrf_field(); ?><input type="hidden" name="user_id" value="<?php echo $selectedUser; ?>"><button type="submit" name="unarchive_chat" value="1">Unarchive — bring it back</button></form>
           <?php else: ?>
-            <form method="post" style="display:inline" onsubmit="return confirm('Archive this chat? It will be hidden from the main inbox. You can bring it back from the Archived tab.');"><input type="hidden" name="user_id" value="<?php echo $selectedUser; ?>"><button type="submit" name="archive_chat" value="1">Archive</button></form>
+            <form method="post" style="display:inline" onsubmit="return confirm('Archive this chat? It will be hidden from the main inbox. You can bring it back from the Archived tab.');">
+    <?php echo csrf_field(); ?><input type="hidden" name="user_id" value="<?php echo $selectedUser; ?>"><button type="submit" name="archive_chat" value="1">Archive</button></form>
           <?php endif; ?>
-          <form method="post" style="display:inline" onsubmit="return confirm('Delete this whole chat? ALL messages with this person will be gone for good. This cannot be undone.');"><input type="hidden" name="user_id" value="<?php echo $selectedUser; ?>"><button type="submit" name="delete_chat" value="1">Delete</button></form>
+          <form method="post" style="display:inline" onsubmit="return confirm('Delete this whole chat? ALL messages with this person will be gone for good. This cannot be undone.');">
+    <?php echo csrf_field(); ?><input type="hidden" name="user_id" value="<?php echo $selectedUser; ?>"><button type="submit" name="delete_chat" value="1">Delete</button></form>
         </div>
         <h2><?php echo $selectedUserInfo ? htmlspecialchars($selectedUserInfo['name']) : 'User #' . $selectedUser; ?></h2>
         <?php if ($selectedUserInfo): ?><p class="muted"><?php echo htmlspecialchars($selectedUserInfo['email']); ?></p><?php endif; ?>
@@ -157,7 +172,8 @@ function mail_url($params) { return 'messages.php?' . http_build_query($params);
             <?php endforeach; ?>
           </div>
         <?php endif; ?>
-        <form method="post" action="messages.php?user_id=<?php echo $selectedUser; ?>">
+        <form method="post" action="messages.php?user_id=<?php echo $selectedUser; ?>
+    <?php echo csrf_field(); ?>">
           <input type="hidden" name="user_id" value="<?php echo $selectedUser; ?>">
           <label>Write your reply <textarea name="message" rows="3" required></textarea></label>
           <button class="btn" type="submit" name="send_admin_message" value="1">Send Reply</button>

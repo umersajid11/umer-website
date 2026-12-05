@@ -4,29 +4,39 @@
 // To ADD a new client, go to the separate "Add Client" page.
 require_once __DIR__ . '/../backend/database.php';
 require_once __DIR__ . '/../backend/auth.php';
+require_once __DIR__ . '/../backend/csrf.php';
+require_once __DIR__ . '/../backend/rate_limit.php';
 require_once __DIR__ . '/../backend/messages.php';
 start_app_session();
-if (isset($_GET['action']) && $_GET['action'] === 'logout') { app_logout('login.php'); }
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && $_POST['action'] === 'logout' && csrf_verify()) { app_logout('login.php'); }
 require_admin_login();
 $db = get_db_connection();
 $message = '';
 $showArchived = !empty($_GET['show_archived']);
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'], $_POST['client_id']) && $db) {
-    $stmt = $db->prepare("UPDATE clients SET status = ? WHERE id = ?");
-    $stmt->execute([trim($_POST['status'] ?? 'new'), (int) $_POST['client_id']]);
-    $message = 'Client stage updated.';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $db && !csrf_verify()) {
+    $message = 'Security check failed — please reload the page and try again.';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'], $_POST['client_id']) && $db) {
+    // Whitelist: only these stages can ever be stored.
+    $newStatus = trim($_POST['status'] ?? 'new');
+    if (!in_array($newStatus, ['new', 'contacted', 'done', 'archived'], true)) {
+        $message = 'That stage is not allowed.';
+    } else {
+        $stmt = $db->prepare("UPDATE clients SET status = ? WHERE id = ?");
+        $stmt->execute([$newStatus, (int) $_POST['client_id']]);
+        $message = 'Client stage updated.';
+    }
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['archive_client'], $_POST['client_id']) && $db) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify() && isset($_POST['archive_client'], $_POST['client_id']) && $db) {
     $stmt = $db->prepare("UPDATE clients SET status = 'archived' WHERE id = ?");
     $stmt->execute([(int) $_POST['client_id']]);
     $message = 'Client archived. It is hidden from the main list. Tap "Show Archived" to see it again.';
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['restore_client'], $_POST['client_id']) && $db) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify() && isset($_POST['restore_client'], $_POST['client_id']) && $db) {
     $stmt = $db->prepare("UPDATE clients SET status = 'new' WHERE id = ?");
     $stmt->execute([(int) $_POST['client_id']]);
     $message = 'Client put back on the main list.';
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_client'], $_POST['client_id']) && $db) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify() && isset($_POST['delete_client'], $_POST['client_id']) && $db) {
     $cid = (int) $_POST['client_id'];
     $stmt = $db->prepare("SELECT email FROM clients WHERE id = ? LIMIT 1"); $stmt->execute([$cid]); $crow = $stmt->fetch();
     if ($crow && !empty($crow['email'])) {
@@ -47,7 +57,7 @@ function client_badge($s) { return '<span class="badge badge-' . htmlspecialchar
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Clients — Admin</title><link rel="stylesheet" href="../css/style.css?v=4"></head>
+<title>Clients — Admin</title><link rel="stylesheet" href="../css/style.css?v=7"></head>
 <body>
 <?php require __DIR__ . '/_menu.php'; ?>
 <section>
@@ -68,16 +78,20 @@ function client_badge($s) { return '<span class="badge badge-' . htmlspecialchar
           <td><?php echo htmlspecialchars($c['name']); ?></td><td><?php echo htmlspecialchars($c['email']); ?></td>
           <td><?php echo htmlspecialchars($c['phone']); ?></td><td><?php echo htmlspecialchars($c['service_needed']); ?></td>
           <td><?php echo client_badge($c['status']); ?></td>
-          <td><form method="post"><input type="hidden" name="update_status" value="1"><input type="hidden" name="client_id" value="<?php echo (int) $c['id']; ?>">
+          <td><form method="post">
+    <?php echo csrf_field(); ?><input type="hidden" name="update_status" value="1"><input type="hidden" name="client_id" value="<?php echo (int) $c['id']; ?>">
             <select name="status"><option value="new" <?php echo $c['status'] === 'new' ? 'selected' : ''; ?>>new — just added</option><option value="contacted" <?php echo $c['status'] === 'contacted' ? 'selected' : ''; ?>>contacted — talked to</option><option value="done" <?php echo $c['status'] === 'done' ? 'selected' : ''; ?>>done — finished</option></select>
             <button type="submit">Update</button></form></td>
           <td>
             <?php if ($c['status'] === 'archived'): ?>
-              <form method="post"><input type="hidden" name="restore_client" value="1"><input type="hidden" name="client_id" value="<?php echo (int) $c['id']; ?>"><button type="submit">Put Back</button></form>
+              <form method="post">
+    <?php echo csrf_field(); ?><input type="hidden" name="restore_client" value="1"><input type="hidden" name="client_id" value="<?php echo (int) $c['id']; ?>"><button type="submit">Put Back</button></form>
             <?php else: ?>
-              <form method="post"><input type="hidden" name="archive_client" value="1"><input type="hidden" name="client_id" value="<?php echo (int) $c['id']; ?>"><button type="submit">Archive (Hide)</button></form>
+              <form method="post">
+    <?php echo csrf_field(); ?><input type="hidden" name="archive_client" value="1"><input type="hidden" name="client_id" value="<?php echo (int) $c['id']; ?>"><button type="submit">Archive (Hide)</button></form>
             <?php endif; ?>
-            <form method="post" onsubmit="return confirm('Are you sure? Delete this client for good? This also deletes that client\'s messages and cannot be undone.');"><input type="hidden" name="delete_client" value="1"><input type="hidden" name="client_id" value="<?php echo (int) $c['id']; ?>"><button type="submit">Delete</button></form>
+            <form method="post" onsubmit="return confirm('Are you sure? Delete this client for good? This also deletes that client\'s messages and cannot be undone.');">
+    <?php echo csrf_field(); ?><input type="hidden" name="delete_client" value="1"><input type="hidden" name="client_id" value="<?php echo (int) $c['id']; ?>"><button type="submit">Delete</button></form>
           </td>
         </tr>
       <?php endforeach; ?>

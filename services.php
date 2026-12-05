@@ -51,7 +51,7 @@ $services = array_values($merged);
   <section id="services">
     <h2>Services</h2>
     <p>Click any service to see what is included, who it is for, and how to start it.</p>
-    <?php if (!$db): ?><p class="notice">Database not connected yet — showing the built-in service list. Connect the database (see README.md) to load services from MySQL.</p><?php endif; ?>
+    <?php if (!$db): ?><p class="notice">We're having a technical issue at the moment — please try again later.</p><?php endif; ?>
     <div class="grid">
       <?php foreach ($services as $s):
         $slug = $s['slug'] ?? '';

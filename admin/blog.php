@@ -4,17 +4,25 @@
 // Public visitors only ever see Published posts (see blog.php).
 require_once __DIR__ . '/../backend/database.php';
 require_once __DIR__ . '/../backend/auth.php';
+require_once __DIR__ . '/../backend/csrf.php';
+require_once __DIR__ . '/../backend/rate_limit.php';
 require_once __DIR__ . '/../backend/content.php';
 start_app_session();
 require_admin_login();
 $db = get_db_connection();
 $message = '';
 $edit = null;
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_post']) && $db) {
-    $ok = save_blog_post($db, (int) ($_POST['id'] ?? 0), $_POST['title'] ?? '', $_POST['slug'] ?? '', $_POST['excerpt'] ?? '', $_POST['body'] ?? '', $_POST['cover_image'] ?? '', $_POST['status'] ?? 'draft');
-    $message = $ok ? 'Blog post saved.' : 'Post could not be saved — check the title/body and that the blog_posts table exists (import database.sql).';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $db && !csrf_verify()) {
+    $message = 'Security check failed — please reload the page and try again.';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_post']) && $db) {
+    if (!blog_cover_url_is_safe($_POST['cover_image'] ?? '')) {
+        $message = 'Cover image URL is not allowed — use an https:// URL or a relative /images/... path. javascript:, data: and http: links are rejected.';
+    } else {
+        $ok = save_blog_post($db, (int) ($_POST['id'] ?? 0), $_POST['title'] ?? '', $_POST['slug'] ?? '', $_POST['excerpt'] ?? '', $_POST['body'] ?? '', $_POST['cover_image'] ?? '', $_POST['status'] ?? 'draft');
+        $message = $ok ? 'Blog post saved.' : 'Post could not be saved — please check the title/body and try again.';
+    }
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_post'], $_POST['id']) && $db) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify() && isset($_POST['delete_post'], $_POST['id']) && $db) {
     $message = delete_blog_post($db, (int) $_POST['id']) ? 'Blog post deleted.' : 'Post could not be deleted.';
 }
 if (isset($_GET['edit']) && $db) $edit = get_post_by_id($db, (int) $_GET['edit']);
@@ -30,11 +38,12 @@ $posts = get_all_posts($db);
   <h1>📝 Blog Manager</h1>
   <p class="muted">Write one AI / tech post a day here. <strong>Published</strong> posts appear on the public Blog page (good for Google / AdSense and SEO); <strong>Draft</strong> posts stay hidden until you publish them.</p>
   <?php if ($message): ?><p><?php echo htmlspecialchars($message); ?></p><?php endif; ?>
-  <?php if (!$db): ?><p class="notice">Database not connected yet — posts cannot be saved until database.sql is imported and backend/config.php is set.</p><?php endif; ?>
+  <?php if (!$db): ?><p class="notice">Something went wrong — posts cannot be saved right now. Please try again later.</p><?php endif; ?>
 
   <div class="admin-section">
   <h2><?php echo $edit ? 'Edit Post' : 'New Post'; ?></h2>
   <form method="post">
+    <?php echo csrf_field(); ?>
     <input type="hidden" name="save_post" value="1">
     <input type="hidden" name="id" value="<?php echo $edit ? (int) $edit['id'] : 0; ?>">
     <label>Title <input type="text" name="title" required value="<?php echo htmlspecialchars($edit['title'] ?? ''); ?>"></label>
@@ -62,7 +71,8 @@ $posts = get_all_posts($db);
   <div class="admin-section">
   <h2>Delete this post?</h2>
   <p><strong><?php echo htmlspecialchars($confirmDelete['title']); ?></strong> — this cannot be undone.</p>
-  <form method="post" style="display:inline"><input type="hidden" name="delete_post" value="1"><input type="hidden" name="id" value="<?php echo (int) $confirmDelete['id']; ?>"><button type="submit">Yes, delete this post</button></form>
+  <form method="post" style="display:inline">
+    <?php echo csrf_field(); ?><input type="hidden" name="delete_post" value="1"><input type="hidden" name="id" value="<?php echo (int) $confirmDelete['id']; ?>"><button type="submit">Yes, delete this post</button></form>
   <a class="btn btn-outline" href="blog.php">Cancel</a>
   </div>
   <?php endif; ?>

@@ -78,6 +78,20 @@ header nav a {
 }
 header nav a:hover,
 header nav a.is-active { background: var(--card-2); color: var(--accent-soft); }
+/* v11 — logout is a POST form, so its button must look like a nav link. */
+header nav button.link-button {
+  margin-left: 0;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+header nav button.link-button:hover { background: var(--card-2); color: var(--accent-soft); }
 
 /* ---------- Layout ---------- */
 main { display: block; }
@@ -592,13 +606,8 @@ img { max-width: 100%; }
    soft blue glow, so it stands out on the dark navy hero background.
    Appended last, so it wins over earlier .profile-photo rules. */
 .profile-photo img {
-  width: 220px;
-  height: 220px;
-  object-fit: cover;
-  object-position: top center;
-  border-radius: 50%;
-  padding: 0;
-  background: #1b1f3d;
+  width: 220px; height: 220px; object-fit: cover; object-position: top center;
+  border-radius: 50%; padding: 0; background: #1b1f3d;
   border: 4px solid #6c9bff;
   box-shadow: 0 0 0 6px rgba(108,155,255,0.25), 0 20px 44px rgba(0,0,0,0.5);
 }
