@@ -1,11 +1,38 @@
 <?php
+// User registration (v11 security fixes, code version — user approved 2026-12-05).
+// - No dummy mail: the email must pass the same real-domain check as
+//   inquiries, and the account stays INACTIVE until the visitor enters
+//   the 6-digit code sent to that exact address. Unverified
+//   accounts cannot log in and cannot see any inquiries or chats.
+//   Code: 6 digits, 15 minutes, 5 tries. Only its SHA-256 hash is stored.
+// - No user enumeration: the message after submitting is the SAME
+//   whether the email was new or already registered.
+// - CSRF token, honeypot field and per-IP rate limit on this form.
+// - If the mail system is not configured, registration does NOT
+//   silently activate the account: it is created unverified and the
+//   visitor is told clearly that verification mail cannot be sent yet.
 require_once __DIR__ . '/../backend/database.php';
 require_once __DIR__ . '/../backend/auth.php';
+require_once __DIR__ . '/../backend/csrf.php';
+require_once __DIR__ . '/../backend/rate_limit.php';
 require_once __DIR__ . '/../backend/services.php';
+require_once __DIR__ . '/../backend/content.php';
+require_once __DIR__ . '/../backend/mail.php';
+require_once __DIR__ . '/../backend/inquiry_verify.php';
 start_app_session();
 $db = get_db_connection();
 $error = ''; $success = '';
 if (is_user_logged_in()) { header('Location: dashboard.php'); exit; }
+
+function users_has_verification($db) {
+    if (!$db) return false;
+    try {
+        $stmt = $db->prepare("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'is_verified'");
+        $stmt->execute();
+        return (int) $stmt->fetchColumn() > 0;
+    } catch (Throwable $e) { return false; }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name'] ?? '');
     $email = trim($_POST['email'] ?? '');
@@ -15,8 +42,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $detail = trim($_POST['project_detail'] ?? '');
     $budget = trim($_POST['budget_range'] ?? '');
     $password = $_POST['password'] ?? '';
-    if (!$db) {
-        $error = 'Database not connected yet.';
+    // Same message for a new account and for an already-registered
+    // email, so nobody can probe which emails have accounts here.
+    $genericDone = 'If this email address is new, an account was created and a 6-digit verification code was sent to it. Please check your email (and spam folder) and enter the code on the verification page before logging in. If you already have an account, please log in.';
+    if (honeypot_filled()) {
+        // Bot filled the hidden field: pretend success, create nothing.
+        $success = $genericDone;
+    } elseif (!csrf_verify()) {
+        $error = 'Security check failed — please reload the page and try again.';
+    } elseif (!rate_limit_allow($db, 'register', 5, 600)) {
+        $error = 'Too many registrations from this address in a short time. Please wait 10 minutes and try again.';
+    } elseif (!$db) {
+        $error = 'Something went wrong — please try again later.';
+    } elseif (!users_has_verification($db)) {
+        $error = 'Registration is not available right now — please try again later.';
     } elseif ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = 'Please enter your full name and a valid email address.';
     } elseif ($service === '' || strlen($detail) < 20) {
@@ -24,18 +63,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (strlen($password) < 8) {
         $error = 'Password must be at least 8 characters.';
     } else {
-        try {
-            $stmt = $db->prepare("INSERT INTO users (name, email, phone, city, service_needed, project_detail, budget_range, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$name, $email, $phone, $city, $service, $detail, $budget, password_hash($password, PASSWORD_DEFAULT)]);
-            $success = 'Account created. You can now log in — your project detail is saved for the admin to review.';
-        } catch (Throwable $e) {
-            // Backward compatibility: older users table without the new columns.
+        list($emailOk, $emailReason) = inquiry_email_is_real($email);
+        if (!$emailOk) {
+            $error = $emailReason;
+        } else {
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $tokenHash = hash('sha256', $code);
+            $expires = date('Y-m-d H:i:s', time() + 15 * 60);
             try {
-                $stmt = $db->prepare("INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)");
-                $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT)]);
-                $success = 'Account created (project detail could not be stored — the database needs the new columns from database.sql). You can now log in.';
-            } catch (Throwable $e2) {
-                $error = 'Could not create the account — that email may already be registered.';
+                $stmt = $db->prepare("INSERT INTO users (name, email, phone, city, service_needed, project_detail, budget_range, password_hash, is_verified, verify_token, verify_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)");
+                $stmt->execute([$name, $email, $phone, $city, $service, $detail, $budget, password_hash($password, PASSWORD_DEFAULT), $tokenHash, $expires]);
+                $newId = (int) $db->lastInsertId();
+                if (!mail_is_configured($db)) {
+                    // Created, but NOT activated and no mail was sent —
+                    // say so clearly instead of pretending it worked.
+                    $error = 'Account created, but the verification email could not be sent — email is not set up on this site yet. Please contact the site owner and ask for a verification code. You cannot log in until your email is verified.';
+                } else {
+                    list($sent, $mailErr) = send_user_verification_email($db, ['id' => $newId, 'name' => $name, 'email' => $email, 'verify_token' => $code]);
+                    $success = $sent ? $genericDone : 'Account created, but the verification email could not be sent. Please ask for a new code on the verification page.';
+                }
+            } catch (Throwable $e) {
+                // Duplicate email (or any other insert failure): same
+                // generic message — never confirm or deny the email.
+                $success = $genericDone;
             }
         }
     }
@@ -50,9 +100,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <section>
   <h1>Create Your Account</h1>
   <p class="muted">This is a work portal, not a casual message box. Please fill in the detail honestly — it helps the admin understand your project and reply with a real plan. Phone/WhatsApp is optional, but it speeds up serious work.</p>
+  <p class="muted">Use your real email address: a 6-digit verification code will be sent to it, and you can log in only after you enter that code.</p>
   <?php if ($error): ?><p class="notice"><?php echo htmlspecialchars($error); ?></p><?php endif; ?>
-  <?php if ($success): ?><p><?php echo htmlspecialchars($success); ?></p><p><a href="login.php">Go to Login</a></p><?php endif; ?>
+  <?php if ($success): ?><p><?php echo htmlspecialchars($success); ?></p><p><a href="verify.php">Enter your verification code</a> · <a href="login.php">Go to Login</a></p><?php endif; ?>
   <form method="post">
+    <?php echo csrf_field(); ?>
+    <label style="display:none" aria-hidden="true">Leave this blank <input type="text" name="website" value="" tabindex="-1" autocomplete="off"></label>
     <label>Full name <input type="text" name="name" required></label>
     <label>Email <input type="email" name="email" required></label>
     <label>Phone / WhatsApp (optional, encouraged) <input type="text" name="phone" placeholder="e.g. 03xx-xxxxxxx"></label>
