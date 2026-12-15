@@ -50,6 +50,13 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Umer Sajid — Personal Portfolio</title>
+<meta name="description" content="Umer Sajid — BSc Software Engineer in Muzaffarabad. Modern websites, full-stack software and smart AI chatbots for businesses, with clean, honest work delivered on time.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Umer Sajid — Personal Portfolio">
+<meta property="og:description" content="Modern websites, full-stack software and smart AI chatbots for businesses — clean, honest work delivered on time.">
+<meta property="og:url" content="https://umersajid.infinityfreeapp.com/">
+<meta property="og:image" content="https://umersajid.infinityfreeapp.com/images/intro-poster.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
