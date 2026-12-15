@@ -50,7 +50,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Umer Sajid — Personal Portfolio</title>
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
 <header>
@@ -103,17 +103,20 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
           <button class="slide-dot" type="button" data-slide="2" aria-label="Slide 3"></button>
         </div>
       </div>
-      <?php if ($hasPhoto): ?>
-      <div class="profile-photo">
-        <img src="<?php echo htmlspecialchars($profilePhoto); ?>?v=5" alt="Umer Sajid — professional portrait in a dark suit">
-        <p class="profile-caption">Umer Sajid · Professional Portfolio</p>
-      </div>
-      <?php endif; ?>
       <span class="tag">Personal Portfolio</span>
       <h1><?php echo htmlspecialchars($heroTitle); ?></h1>
       <p class="hero-credentials">MS in Software Engineering · BSc in Software Engineering</p>
       <p><?php echo htmlspecialchars($heroIntro); ?></p>
       <blockquote class="motivation"><?php echo htmlspecialchars($motivationQuote); ?></blockquote>
+      <div class="intro-video">
+        <video id="introVideo" poster="images/intro-poster.jpg" preload="none" playsinline>
+          <source src="videos/intro.mp4" type="video/mp4">
+        </video>
+        <button class="intro-play" id="introPlay" type="button" aria-label="Play introduction video">
+          <span class="intro-play-icon">&#9654;</span>
+          <span class="intro-play-text">Watch my introduction</span>
+        </button>
+      </div>
       <p>
         <a class="btn" href="services.php">My Services</a>
         <a class="btn" href="#contact">Work With Me</a>
@@ -251,7 +254,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
   <p><a href="about.php">About</a> · <a href="services.php">Services</a> · <a href="blog.php">Blog</a> · <a href="user/login.php">User Panel</a></p>
   <p class="footer-admin"><a href="admin/login.php">Admin</a></p>
 </footer>
-<script src="js/script.js"></script>
+<script src="js/script.js?v=2"></script>
 <script src="js/assistant.js"></script>
 </body>
 </html>

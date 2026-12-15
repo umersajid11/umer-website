@@ -110,3 +110,21 @@ document.addEventListener('DOMContentLoaded', function () {
   var box = document.getElementById('chatBox');
   if (box) box.scrollTop = box.scrollHeight;
 });
+
+// Intro video: the big play button starts playback with native
+// controls; when the video ends the play button comes back.
+document.addEventListener('DOMContentLoaded', function () {
+  var wrap = document.querySelector('.intro-video');
+  var video = document.getElementById('introVideo');
+  var btn = document.getElementById('introPlay');
+  if (!wrap || !video || !btn) return;
+  btn.addEventListener('click', function () {
+    video.controls = true;
+    wrap.classList.add('is-playing');
+    video.play();
+  });
+  video.addEventListener('ended', function () {
+    video.controls = false;
+    wrap.classList.remove('is-playing');
+  });
+});
