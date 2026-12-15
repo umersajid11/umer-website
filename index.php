@@ -103,6 +103,11 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
           <button class="slide-dot" type="button" data-slide="2" aria-label="Slide 3"></button>
         </div>
       </div>
+      <span class="tag">Personal Portfolio</span>
+      <h1><?php echo htmlspecialchars($heroTitle); ?></h1>
+      <p class="hero-credentials">MS in Software Engineering · BSc in Software Engineering</p>
+      <p><?php echo htmlspecialchars($heroIntro); ?></p>
+      <blockquote class="motivation"><?php echo htmlspecialchars($motivationQuote); ?></blockquote>
       <div class="intro-video">
         <video id="introVideo" poster="images/intro-poster.jpg" preload="none" playsinline>
           <source src="videos/intro.mp4" type="video/mp4">
@@ -112,11 +117,6 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
           <span class="intro-play-text">Watch my introduction</span>
         </button>
       </div>
-      <span class="tag">Personal Portfolio</span>
-      <h1><?php echo htmlspecialchars($heroTitle); ?></h1>
-      <p class="hero-credentials">MS in Software Engineering · BSc in Software Engineering</p>
-      <p><?php echo htmlspecialchars($heroIntro); ?></p>
-      <blockquote class="motivation"><?php echo htmlspecialchars($motivationQuote); ?></blockquote>
       <p>
         <a class="btn" href="services.php">My Services</a>
         <a class="btn" href="#contact">Work With Me</a>
