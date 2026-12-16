@@ -57,7 +57,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
 <meta property="og:url" content="https://umersajid.infinityfreeapp.com/">
 <meta property="og:image" content="https://umersajid.infinityfreeapp.com/images/share-preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 <header>
@@ -68,6 +68,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
     <a href="index.php">Home</a>
     <a href="about.php">About</a>
     <a href="services.php">Services</a>
+    <a href="index.php#projects">Projects</a>
     <a href="blog.php">Blog</a>
     <a href="index.php#contact">Contact</a>
     <a href="user/login.php" class="nav-profile" title="User Panel" aria-label="User Panel"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="7" r="4" fill="#ffffff"/><path d="M12 12c-4.4 0-8 3.1-8 7.5V21h16v-1.5C20 15.1 16.4 12 12 12z" fill="#ffffff"/></svg><span class="sr-only">User Panel</span></a>
@@ -169,6 +170,25 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
     <p style="text-align:center"><a class="btn" href="services.php">View All Services →</a></p>
   </section>
 
+
+  <section id="projects">
+    <h2>Projects</h2>
+    <p class="section-lead">Real systems I have built and work on — new projects are added here as they are completed.</p>
+    <div class="grid">
+      <div class="card project-card">
+        <p class="project-tag">Government System</p>
+        <h3>AJKED MIS — Department Management System</h3>
+        <p>A complete management information system for the AJK Electricity Department: HR and employees, commercial data, damaged transformers and complaints, planning and network strength, and inventory / store stock. Every office sees only its own area, figures roll up from Sub-Division to Secretariat, and official reports print in proforma format with PDF download.</p>
+        <p class="project-tech">PHP · MySQL · Role-based access · Reports &amp; Print</p>
+      </div>
+      <div class="card project-card">
+        <p class="project-tag">Business Software</p>
+        <h3>Vet X Pharmacy Software</h3>
+        <p>Pharmacy management software for a veterinary medicine shop: medicine stock with expiry tracking, sales and billing, and simple daily reports so the shop owner always knows what is in stock and what is expiring soon.</p>
+        <p class="project-tech">Inventory · Billing · Expiry alerts · Reports</p>
+      </div>
+    </div>
+  </section>
 
   <section id="skills">
     <h2>Skills</h2>
