@@ -656,3 +656,8 @@ img { max-width: 100%; }
 @media (max-width: 720px) {
   .intro-play-icon { width: 62px; height: 62px; font-size: 24px; }
 }
+
+/* Projects section */
+.project-card { text-align: left; }
+.project-tag { display: inline-block; font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #ffb347; border: 1px solid rgba(255,179,71,.45); border-radius: 999px; padding: .18rem .6rem; margin: 0 0 .6rem; }
+.project-tech { color: #6c9bff; font-size: .9rem; font-weight: 600; margin-bottom: 0; }
