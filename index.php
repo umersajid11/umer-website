@@ -57,7 +57,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
 <meta property="og:url" content="https://umersajid.infinityfreeapp.com/">
 <meta property="og:image" content="https://umersajid.infinityfreeapp.com/images/share-preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=14">
+<link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
 <header>
@@ -181,6 +181,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
         <h3>AJKED MIS — Department Management System</h3>
         <p>A complete management information system for the AJK Electricity Department: HR and employees, commercial data, damaged transformers and complaints, planning and network strength, and inventory / store stock. Every office sees only its own area, figures roll up from Sub-Division to Secretariat, and official reports print in proforma format with PDF download.</p>
         <p class="project-tech">PHP · MySQL · Role-based access · Reports &amp; Print</p>
+        <p><a class="btn" href="#contact">Request a Demo →</a></p>
       </div>
       <div class="card project-card">
         <img class="project-img" src="images/project-vetx.webp" alt="Vet X pharmacy shop counter with stock and billing software" loading="lazy">
@@ -188,6 +189,28 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
         <h3>Vet X Pharmacy Software</h3>
         <p>Pharmacy management software for a veterinary medicine shop: medicine stock with expiry tracking, sales and billing, and simple daily reports so the shop owner always knows what is in stock and what is expiring soon.</p>
         <p class="project-tech">Inventory · Billing · Expiry alerts · Reports</p>
+        <p><a class="btn" href="#contact">Request a Demo →</a></p>
+      </div>
+      <div class="card project-card">
+        <img class="project-img" src="images/project-restaurant.webp" alt="Zaiqa Restaurant dining hall with BBQ and biryani" loading="lazy">
+        <p class="project-tag">Restaurant Website</p>
+        <h3>Zaiqa Restaurant</h3>
+        <p>Elegant restaurant website with a full menu, chef specials, gallery, guest reviews and online table booking with confirmation.</p>
+        <p><a class="btn" href="https://zaiqa-restaurant-khaki.vercel.app" target="_blank" rel="noopener">Visit Website →</a></p>
+      </div>
+      <div class="card project-card">
+        <img class="project-img" src="images/project-store.webp" alt="TechNest online tech store products" loading="lazy">
+        <p class="project-tag">Online Store</p>
+        <h3>TechNest Store</h3>
+        <p>Complete online tech store with product search and filters, a working cart, checkout and order confirmation with order number.</p>
+        <p><a class="btn" href="https://technest-store-nine.vercel.app" target="_blank" rel="noopener">Visit Website →</a></p>
+      </div>
+      <div class="card project-card">
+        <img class="project-img" src="images/project-clinic.webp" alt="Shifa Care Clinic reception and waiting area" loading="lazy">
+        <p class="project-tag">Clinic Website</p>
+        <h3>Shifa Care Clinic</h3>
+        <p>Clinic website with departments, doctor profiles with fees and timings, and online appointment booking with token number.</p>
+        <p><a class="btn" href="https://shifa-care-clinic-two.vercel.app" target="_blank" rel="noopener">Visit Website →</a></p>
       </div>
     </div>
   </section>
