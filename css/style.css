@@ -766,3 +766,7 @@ tbody tr:hover td { background: #f3efe9; }
 .nav-profile { border-color: var(--border); color: var(--text); background: #fff; }
 .nav-profile:hover { border-color: var(--accent); background: var(--accent-soft); }
 footer { color: var(--muted-2); border-top: 1px solid var(--border-soft); }
+form input, form textarea, form select { background: #fff; border-color: var(--border); color: var(--text); }
+form input:focus, form textarea:focus, form select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(20,99,86,.18); }
+input::placeholder, textarea::placeholder { color: var(--muted-2); }
+.motivation { color: #0d4a40; }
