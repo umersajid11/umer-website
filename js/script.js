@@ -128,3 +128,36 @@ document.addEventListener('DOMContentLoaded', function () {
     wrap.classList.remove('is-playing');
   });
 });
+
+// Projects slider arrows + dots
+(function () {
+  var track = document.querySelector('.projects-track');
+  if (!track) return;
+  var cards = track.querySelectorAll('.project-card');
+  var prev = document.querySelector('.slider-prev');
+  var next = document.querySelector('.slider-next');
+  var dotsWrap = document.querySelector('.slider-dots');
+  function step() {
+    var card = cards[0];
+    return card ? card.getBoundingClientRect().width + 28 : 320;
+  }
+  if (prev) prev.addEventListener('click', function () { track.scrollBy({ left: -step(), behavior: 'smooth' }); });
+  if (next) next.addEventListener('click', function () { track.scrollBy({ left: step(), behavior: 'smooth' }); });
+  var dots = [];
+  if (dotsWrap) {
+    cards.forEach(function (_, i) {
+      var d = document.createElement('button');
+      d.type = 'button';
+      d.setAttribute('aria-label', 'Go to project ' + (i + 1));
+      d.addEventListener('click', function () { track.scrollTo({ left: i * step(), behavior: 'smooth' }); });
+      dotsWrap.appendChild(d);
+      dots.push(d);
+    });
+  }
+  function updateDots() {
+    var idx = Math.round(track.scrollLeft / step());
+    dots.forEach(function (d, i) { d.classList.toggle('is-active', i === idx); });
+  }
+  track.addEventListener('scroll', updateDots, { passive: true });
+  updateDots();
+})();

@@ -57,7 +57,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
 <meta property="og:url" content="https://umersajid.infinityfreeapp.com/">
 <meta property="og:image" content="https://umersajid.infinityfreeapp.com/images/share-preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=17">
+<link rel="stylesheet" href="css/style.css?v=18">
 </head>
 <body>
 <header>
@@ -174,7 +174,9 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
   <section id="projects">
     <h2>Projects</h2>
     <p class="section-lead">Real systems I have built and work on — new projects are added here as they are completed.</p>
-    <div class="grid">
+    <div class="projects-slider">
+      <button type="button" class="slider-arrow slider-prev" aria-label="Previous projects">&#8249;</button>
+      <div class="projects-track">
       <div class="card project-card">
         <img class="project-img" src="images/project-ajked-mis.webp" alt="AJKED MIS dashboard on a laptop" loading="lazy">
         <p class="project-tag">Government System</p>
@@ -212,7 +214,10 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
         <p>Clinic website with departments, doctor profiles with fees and timings, and online appointment booking with token number.</p>
         <p><a class="btn" href="https://shifa-care-clinic-two.vercel.app" target="_blank" rel="noopener">Visit Website →</a></p>
       </div>
+      </div>
+      <button type="button" class="slider-arrow slider-next" aria-label="Next projects">&#8250;</button>
     </div>
+    <div class="slider-dots"></div>
   </section>
 
   <section id="skills">
@@ -306,7 +311,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
   <p><a href="about.php">About</a> · <a href="services.php">Services</a> · <a href="blog.php">Blog</a> · <a href="user/login.php">User Panel</a></p>
   <p class="footer-admin"><a href="admin/login.php">Admin</a></p>
 </footer>
-<script src="js/script.js?v=2"></script>
+<script src="js/script.js?v=3"></script>
 <script src="js/assistant.js"></script>
 </body>
 </html>
