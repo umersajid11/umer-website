@@ -57,7 +57,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
 <meta property="og:url" content="https://umersajid.infinityfreeapp.com/">
 <meta property="og:image" content="https://umersajid.infinityfreeapp.com/images/share-preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=18">
+<link rel="stylesheet" href="css/style.css?v=19">
 </head>
 <body>
 <header>
@@ -178,22 +178,6 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
       <button type="button" class="slider-arrow slider-prev" aria-label="Previous projects">&#8249;</button>
       <div class="projects-track">
       <div class="card project-card">
-        <img class="project-img" src="images/project-ajked-mis.webp" alt="AJKED MIS dashboard on a laptop" loading="lazy">
-        <p class="project-tag">Government System</p>
-        <h3>AJKED MIS — Department Management System</h3>
-        <p>A complete management information system for the AJK Electricity Department: HR and employees, commercial data, damaged transformers and complaints, planning and network strength, and inventory / store stock. Every office sees only its own area, figures roll up from Sub-Division to Secretariat, and official reports print in proforma format with PDF download.</p>
-        <p class="project-tech">PHP · MySQL · Role-based access · Reports &amp; Print</p>
-        <p><a class="btn" href="#contact">Request a Demo →</a></p>
-      </div>
-      <div class="card project-card">
-        <img class="project-img" src="images/project-vetx.webp" alt="Vet X pharmacy shop counter with stock and billing software" loading="lazy">
-        <p class="project-tag">Business Software</p>
-        <h3>Vet X Pharmacy Software</h3>
-        <p>Pharmacy management software for a veterinary medicine shop: medicine stock with expiry tracking, sales and billing, and simple daily reports so the shop owner always knows what is in stock and what is expiring soon.</p>
-        <p class="project-tech">Inventory · Billing · Expiry alerts · Reports</p>
-        <p><a class="btn" href="#contact">Request a Demo →</a></p>
-      </div>
-      <div class="card project-card">
         <img class="project-img" src="images/project-restaurant.webp" alt="Zaiqa Restaurant dining hall with BBQ and biryani" loading="lazy">
         <p class="project-tag">Restaurant Website</p>
         <h3>Zaiqa Restaurant</h3>
@@ -213,6 +197,22 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
         <h3>Shifa Care Clinic</h3>
         <p>Clinic website with departments, doctor profiles with fees and timings, and online appointment booking with token number.</p>
         <p><a class="btn" href="https://shifa-care-clinic-two.vercel.app" target="_blank" rel="noopener">Visit Website →</a></p>
+      </div>
+      <div class="card project-card">
+        <img class="project-img" src="images/project-ajked-mis.webp" alt="AJKED MIS dashboard on a laptop" loading="lazy">
+        <p class="project-tag">Government System</p>
+        <h3>AJKED MIS — Department Management System</h3>
+        <p>A complete management information system for the AJK Electricity Department: HR and employees, commercial data, damaged transformers and complaints, planning and network strength, and inventory / store stock. Every office sees only its own area, figures roll up from Sub-Division to Secretariat, and official reports print in proforma format with PDF download.</p>
+        <p class="project-tech">PHP · MySQL · Role-based access · Reports &amp; Print</p>
+        <p><a class="btn" href="#contact">Request a Demo →</a></p>
+      </div>
+      <div class="card project-card">
+        <img class="project-img" src="images/project-vetx.webp" alt="Vet X pharmacy shop counter with stock and billing software" loading="lazy">
+        <p class="project-tag">Business Software</p>
+        <h3>Vet X Pharmacy Software</h3>
+        <p>Pharmacy management software for a veterinary medicine shop: medicine stock with expiry tracking, sales and billing, and simple daily reports so the shop owner always knows what is in stock and what is expiring soon.</p>
+        <p class="project-tech">Inventory · Billing · Expiry alerts · Reports</p>
+        <p><a class="btn" href="#contact">Request a Demo →</a></p>
       </div>
       </div>
       <button type="button" class="slider-arrow slider-next" aria-label="Next projects">&#8250;</button>

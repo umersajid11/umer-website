@@ -32,10 +32,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>User Login — Umer Sajid</title><link rel="stylesheet" href="../css/style.css"></head>
+<title>User Login — Umer Sajid</title><link rel="stylesheet" href="../css/style.css?v=19"></head>
 <body>
 <header><strong>Umer Sajid</strong><nav><a href="../index.php">Home</a></nav></header>
-<section>
+<section class="auth-wrap">
+  <div class="auth-card">
   <h1>User Login</h1>
   <?php if ($error): ?><p class="notice"><?php echo htmlspecialchars($error); ?></p><?php endif; ?>
   <?php if (!$db): ?><p class="notice">Database not connected yet.</p><?php endif; ?>
@@ -47,6 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </form>
   <p>No account yet? <a href="register.php">Register here</a>.</p>
   <p>Didn't get the verification email? <a href="verify.php">Ask for a new code</a>.</p>
+  </div>
 </section>
 </body>
 </html>

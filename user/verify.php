@@ -108,11 +108,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['resend_email'])) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?php echo htmlspecialchars($title); ?> — Umer Sajid</title>
-<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/style.css?v=19">
 </head>
 <body>
 <header><strong>Umer Sajid</strong><nav><a href="../index.php">Home</a><a href="login.php">Login</a></nav></header>
-<section>
+<section class="auth-wrap">
+  <div class="auth-card">
   <h1><?php echo htmlspecialchars($heading); ?></h1>
   <p><?php echo htmlspecialchars($body); ?></p>
   <?php if ($showForm): ?>
@@ -137,6 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['resend_email'])) {
   </form>
   <?php endif; ?>
   <p><a href="login.php">Go to Login</a> · <a href="../index.php">Back to Home</a></p>
+  </div>
 </section>
 </body>
 </html>
