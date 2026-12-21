@@ -57,7 +57,7 @@ $hasPhoto = file_exists(__DIR__ . '/' . $profilePhoto);
 <meta property="og:url" content="https://umersajid.infinityfreeapp.com/">
 <meta property="og:image" content="https://umersajid.infinityfreeapp.com/images/share-preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=15">
+<link rel="stylesheet" href="css/style.css?v=16">
 </head>
 <body>
 <header>
