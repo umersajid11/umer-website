@@ -94,10 +94,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>User Register — Umer Sajid</title><link rel="stylesheet" href="../css/style.css"></head>
+<title>User Register — Umer Sajid</title><link rel="stylesheet" href="../css/style.css?v=19"></head>
 <body>
 <header><strong>Umer Sajid</strong><nav><a href="../index.php">Home</a><a href="login.php">Login</a></nav></header>
-<section>
+<section class="auth-wrap">
+  <div class="auth-card">
   <h1>Create Your Account</h1>
   <p class="muted">This is a work portal, not a casual message box. Please fill in the detail honestly — it helps the admin understand your project and reply with a real plan. Phone/WhatsApp is optional, but it speeds up serious work.</p>
   <p class="muted">Use your real email address: a 6-digit verification code will be sent to it, and you can log in only after you enter that code.</p>
@@ -128,6 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <button class="btn" type="submit">Register</button>
   </form>
   <p class="muted">Already have an account? <a href="login.php">Log in</a>.</p>
+  </div>
 </section>
 </body>
 </html>
